@@ -2,7 +2,7 @@
 const DN=['domingo','segunda','terca','quarta','quinta','sexta','sabado'],MN=MO.map(norm),DR='(segunda|terca|quarta|quinta|sexta|sabado|domingo)';
 const NUMS={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6};
 /* frase -> título, data, hora, duração, repetição, urgência */
-function parseQuick(txt){let s=' '+String(txt||'').normalize('NFC').trim()+' ',m,date='',time='',dur=0,rep=null,late=false;const t=today(),T=parseD(t);
+function parseQuick(txt){let auto=false,s=' '+String(txt||'').normalize('NFC').trim()+' ',m,date='',time='',dur=0,rep=null,late=false;const t=today(),T=parseD(t);
  const take=(re,ok)=>{const n=norm(s),x=n.match(re);if(!x||n.length!==s.length||(ok&&!ok(x)))return null;x.raw=s.slice(x.index,x.index+x[0].length);s=s.slice(0,x.index)+' '+s.slice(x.index+x[0].length);return x};
  const next=w=>addD(t,(w-T.getDay()+7)%7||7),dom=d=>{for(let i=0;i<62;i++){const k=addD(t,i);if(parseD(k).getDate()===d)return k}return t},ymd=(y,mo,d)=>dkey(new Date(y,mo-1,d));
  const prio=take(/\burgente(?:mente)?\b[:!]?/)?'u':take(/\bimportante\b[:!]?|\bprioridade\b[:!]?/)?'p':'n';
@@ -30,10 +30,10 @@ function parseQuick(txt){let s=' '+String(txt||'').normalize('NFC').trim()+' ',m
  else if(m=take(/(?:\b(?:as|pelas) )?\b([01]?\d|2[0-3])\s*(?:h|:)\s*([0-5]\d)?(?!\w)/))time=pad(+m[1])+':'+(m[2]||'00');
  else if(m=take(/\b(?:as|pelas) ([01]?\d|2[0-3])(?: horas)?(?=\s|[,.;])/,x=>/^(à|À|pelas)/.test(s.slice(x.index))||/horas/.test(x[0])))time=pad(+m[1])+':00';
  if(m=take(/\b(?:(?:de|da|pela|logo de) manha(?: cedo)?|(?:a|da|de|esta) tarde|(?:a|da|de|esta) noite)\b/,x=>!/^(a|esta) /.test(x[0])||/^(à|À|e)/.test(s.slice(x.index)))){const p=/manha/.test(m[0])?0:/tarde/.test(m[0])?1:2;if(!time)time=['09:00','15:00','19:00'][p];else if(p&&toMin(time)<720)time=fromMin(toMin(time)+720)}
- if(time&&!date){date=t;if(toMin(time)<=nowMin())date=addD(t,1)}
+ if(time&&!date){auto=true;date=t;if(toMin(time)<=nowMin())date=addD(t,1)}
  let r=s.replace(/\s+/g,' ').replace(/^\s*(?:(?:por favor,?\s+)?(?:lembra(?:r)?(?:-me)?|n[ãa]o (?:me )?esquecer|preciso|tenho|temos)\s+(?:de|que)\s+)/i,'');
  for(let i=0;i<2;i++)r=r.replace(/\s+(?:para|às|as|até|na|no|em|de|dia|a|e)\s*$/i,'').replace(/[\s,;:–-]+$/,'');r=r.replace(/^[\s,;:–-]+/,'').trim();
- const n=norm(txt);return{title:cap(r)||cap(String(txt||'').trim()),date,time,dur,rep,prio,kind:/\b(entrega|prazo)\b/.test(n)?'due':/\b(reuni\w*|consulta|chamada|encontro|entrevista|dentista|medico|voo|aniversario|jantar|almoco)\b/.test(n)&&date?'event':'task'}}
+ const n=norm(txt);return{title:cap(r)||cap(String(txt||'').trim()),date,auto,time,dur,rep,prio,kind:/\b(entrega|prazo)\b/.test(n)?'due':/\b(reuni\w*|consulta|chamada|encontro|entrevista|dentista|medico|voo|aniversario|jantar|almoco)\b/.test(n)&&date?'event':'task'}}
 
 /* ---------- o que é isto? ---------- */
 const NOVERB=new Set('lugar mulher amor valor autor professor flor cor melhor maior menor bar mar popular celular senhor doutor motor setor fator interior exterior par qualquer talvez ar computador contador jantar'.split(' '));
@@ -71,7 +71,7 @@ function place(txt,o={}){let r=think(txt);const at=(o.atts||[]).filter(Boolean),
  if(o.as==='tasks'&&!['tasks','list'].includes(r.to))r={to:'tasks',q:parseQuick(pullTags(txt.split('\n')[0]).txt),desc:txt.includes('\n')?txt:'',tags:r.tags};
  if(o.as==='notes'&&r.to!=='notes'){const L=txt.trim().split('\n');r={to:'notes',title:oneLine(pullTags(L[0]).txt,80),body:L.length>1?L.slice(1).join('\n'):L[0].length>80?L[0]:'',tags:r.tags||[],todo:[]}}
  if(o.as==='daily')r={to:'daily',text:pullTags(txt).txt,tags:pullTags(txt).tags};
- const fix=q=>{if(o.date&&!q.date)q.date=o.date;return q};
+ const fix=q=>{if(o.date&&(!q.date||q.auto)){q.date=o.date;q.auto=false}return q};
  if(r.to==='links')ids.push(make('links',{url:r.url,title:r.url.replace(/^https?:\/\/(www\.)?/,'').slice(0,80),tags:r.tags},true).id);
  else if(r.to==='list')for(const i of r.items)ids.push(taskFrom(fix(parseQuick(pullTags(i).txt)),{tags:r.tags}).id);
  else if(r.to==='tasks')ids.push(taskFrom(fix(r.q),{tags:r.tags||[],subs:(r.subs||[]).map(s=>({id:uid(),...s})),desc:r.desc||''}).id);
@@ -80,7 +80,7 @@ function place(txt,o={}){let r=think(txt);const at=(o.atts||[]).filter(Boolean),
  const pj=o.proj||guessProject(txt);for(const id of ids){if(pj)connect(id,pj,'proj',true);if(o.link)connect(id,o.link,'link',true)}for(const a of at)connect(ids[0],a,'link',true);
  return{ids,to:r.to,proj:pj}}
 /* a frase que diz para onde vai, enquanto se escreve */
-function preview(txt,o={}){if(!txt.trim())return'';const r=think(txt),pj=o.proj||guessProject(txt),q=r.q,as=o.as;const W=as?{tasks:'Tarefa',notes:'Nota',daily:'Diário'}[as]:{tasks:q&&q.kind==='event'?'Compromisso':'Tarefa',notes:'Nota',daily:'Diário',links:'Link',list:r.items&&plural(r.items.length,'tarefa','tarefas')}[r.to];const k=q&&(q.date||o.date);
+function preview(txt,o={}){if(!txt.trim())return'';const r=think(txt),pj=o.proj||guessProject(txt),q=r.q,as=o.as;const W=as?{tasks:'Tarefa',notes:'Nota',daily:'Diário'}[as]:{tasks:q&&q.kind==='event'?'Compromisso':'Tarefa',notes:'Nota',daily:'Diário',links:'Link',list:r.items&&plural(r.items.length,'tarefa','tarefas')}[r.to];const k=q&&(o.date&&(!q.date||q.auto)?o.date:q.date);
  return[W,(!as||as==='tasks')&&q?[k?cap(dLabel(k)):'',q.time,q.rep?repTxt(q.rep):'',q.prio==='u'?'urgente':''].filter(Boolean).join(' · '):'',r.todo&&r.todo.length&&as!=='tasks'?`+ ${plural(r.todo.length,'tarefa','tarefas')}`:'',pj?titleOf(get(pj)):''].filter(Boolean).join(' · ')}
 
 /* ---------- pesquisa que tolera erros e percebe datas ---------- */
