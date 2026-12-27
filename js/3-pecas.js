@@ -44,7 +44,7 @@ function refresh(){cancelAnimationFrame(rq);rq=0;renderView();for(const l of LY)
 const NAV=[['hoje','cal','Hoje'],['mem','note','Memória'],['tar','check','Tarefas'],['pro','folder','Projetos'],['dia','book','Diário'],['rede','net','Rede'],['rev','chart','Revisão']];
 const wrap=(x,n)=>((x%n)+n*1.5)%n-n/2;
 let dialPos=0,dialTo=0,dialRaf=0;
-function buildDial(){$('#dial').innerHTML=`<svg class="neck" preserveAspectRatio="none" viewBox="0 0 60 40" aria-hidden="true"><path d="M14 40C22 30 23 24 21 14L39 14C37 24 38 30 46 40Z"/></svg><button class="hub" data-a="capture" aria-label="Capturar">${ic('plus')}</button><b class="dlb" aria-hidden="true">Hoje</b>${NAV.map(([v,i,l],n)=>`<button class="sat" data-n="${n}" aria-label="${l}" title="${l}">${ic(i)}</button>`).join('')}`;
+function buildDial(){$('#dial').innerHTML=`<svg class="neck" viewBox="0 0 24 14" aria-hidden="true"><path d="M4 11.500L12 4l8 7.500"/></svg><button class="hub" data-a="capture" aria-label="Capturar">${ic('plus')}</button><b class="dlb" aria-hidden="true">Hoje</b>${NAV.map(([v,i,l],n)=>`<button class="sat" data-n="${n}" aria-label="${l}" title="${l}">${ic(i)}</button>`).join('')}`;
  const d=$('#dial');let x0=0,p0=0,mv=false,lastX=0,vx=0;
  d.onpointerdown=e=>{if(e.target.closest('.hub'))return;x0=lastX=e.clientX;p0=dialPos;mv=false;vx=0;d.dataset.on=1};
  addEventListener('pointermove',e=>{if(!d.dataset.on)return;const dx=e.clientX-x0;if(Math.abs(dx)>6)mv=true;if(mv){vx=e.clientX-lastX;lastX=e.clientX;dialPos=p0-dx/72;cancelAnimationFrame(dialRaf);dialRaf=0;placeDial()}});
@@ -54,9 +54,12 @@ function buildDial(){$('#dial').innerHTML=`<svg class="neck" preserveAspectRatio
  d.addEventListener('wheel',e=>{e.preventDefault();if(dialRaf)return;dialTo=Math.round(dialPos)+(e.deltaY+e.deltaX>0?1:-1);go(NAV[((dialTo%7)+7)%7][0],true)},{passive:false});placeDial()}
 /* a bola do centro cresce ao chegar (zoom); as outras ficam todas do mesmo tamanho */
 let dialV=0,dialAt=0;
-function placeDial(){const R=wide.matches?104:98;$$('#dial .sat').forEach(b=>{const o=wrap(+b.dataset.n-dialPos,7),a=o*39*Math.PI/180,near=Math.max(0,1-Math.abs(o)*1.5),z=1+near*.28;b.style.transform=`translate(${(Math.sin(a)*R).toFixed(1)}px,${(-Math.cos(a)*R).toFixed(1)}px) scale(${z.toFixed(3)})`;b.style.setProperty('--z',(1+near*.12).toFixed(3));b.style.opacity=Math.abs(o)>2.7?0:Math.abs(o)>2.2?(2.7-Math.abs(o))*2:1;b.style.pointerEvents=Math.abs(o)>2.4?'none':'';b.classList.toggle('on',near>.4);b.setAttribute('aria-current',near>.4?'page':'false')});
+function placeDial(){const off=dialPos-Math.round(dialPos),mv=Math.min(1,Math.abs(off)*2);
+ $$('#dial .sat').forEach(b=>{const o=wrap(+b.dataset.n-dialPos,7),k=Math.abs(o),near=Math.max(0,1-k*1.35),e=near*near*(3-2*near),a=Math.sign(o)*(k<1?k*50:50+(k-1)*35)*Math.PI/180,R=102-Math.min(1,k)*12+Math.max(0,Math.min(1,k-1))*8,z=1+e*.5;
+  b.style.transform=`translate(${(Math.sin(a)*R).toFixed(1)}px,${(-Math.cos(a)*R).toFixed(1)}px) scale(${z.toFixed(3)})`;b.style.setProperty('--z',(1-e*.12).toFixed(3));b.style.setProperty('--bl',((1-e)*Math.min(1.25,.55+k*.35)).toFixed(2)+'px');b.style.opacity=k>2.7?0:k>2.2?(2.7-k)*2:1;b.style.pointerEvents=k>2.4?'none':'';b.style.zIndex=near>.4?3:2;b.classList.toggle('on',near>.4);b.setAttribute('aria-current',near>.4?'page':'false')});
  const at=((Math.round(dialPos)%7)+7)%7;if(at!==dialAt){dialAt=at;$('#dial .dlb').textContent=NAV[at][2];try{navigator.userActivation&&navigator.userActivation.hasBeenActive&&navigator.vibrate&&navigator.vibrate(6)}catch(e){}}
- const off=Math.abs(dialPos-Math.round(dialPos));$('#dial .neck').style.opacity=Math.max(0,1-off*4);$('#dial .dlb').style.opacity=Math.max(0,1-off*3)}
+ /* a seta inclina-se para o lado da bola que chega e salta quando ela encaixa */
+ $('#dial .neck').style.transform=`rotate(${(-off*64).toFixed(1)}deg) translateY(${(-mv*3).toFixed(1)}px) scale(${(1-mv*.18).toFixed(3)})`;$('#dial .dlb').style.opacity=Math.max(0,1-Math.abs(off)*3)}
 function spinDial(){cancelAnimationFrame(dialRaf);if(calm.matches){dialPos=dialTo;dialV=0;placeDial();dialRaf=0;return}let last=0,left=0;const st=t=>{const dt=last?Math.min(50,t-last):16;last=t;left+=dt;while(left>=8){dialV=(dialV+(dialTo-dialPos)*.034)*.8;dialPos+=dialV;left-=8}if(Math.abs(dialTo-dialPos)<.002&&Math.abs(dialV)<.002){dialPos=dialTo;dialV=0;placeDial();dialRaf=0;return}placeDial();dialRaf=requestAnimationFrame(st)};dialRaf=requestAnimationFrame(st)}
 
 /* ---------- a roda: lista em arco sem fim ---------- */

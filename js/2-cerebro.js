@@ -77,7 +77,7 @@ function place(txt,o={}){let r=think(txt);const at=(o.atts||[]).filter(Boolean),
  else if(r.to==='tasks')ids.push(taskFrom(fix(r.q),{tags:r.tags||[],subs:(r.subs||[]).map(s=>({id:uid(),...s})),desc:r.desc||''}).id);
  else if(r.to==='daily')ids.push(make('daily',{date:o.date&&o.date<today()?o.date:today(),kind:'Pensamento',text:r.text,tags:r.tags},true).id);
  else{const n=newNote({title:r.title,html:r.body?md(r.body):'',tags:r.tags||[]});ids.push(n.id);for(const x of r.todo||[]){const t=taskFrom(parseQuick(x));connect(t.id,n.id,'link',true);ids.push(t.id)}}
- const pj=o.proj||guessProject(txt);for(const id of ids){if(pj)connect(id,pj,'proj',true);if(o.link)connect(id,o.link,'link',true)}for(const a of at)connect(ids[0],a,'link',true);
+ const pj=o.proj||(o.solo?'':guessProject(txt));for(const id of ids){if(pj)connect(id,pj,'proj',true);if(o.link)connect(id,o.link,'link',true)}for(const a of at)connect(ids[0],a,'link',true);
  return{ids,to:r.to,proj:pj}}
 /* a frase que diz para onde vai, enquanto se escreve */
 function preview(txt,o={}){if(!txt.trim())return'';const r=think(txt),pj=o.proj||guessProject(txt),q=r.q,as=o.as;const W=as?{tasks:'Tarefa',notes:'Nota',daily:'Diário'}[as]:{tasks:q&&q.kind==='event'?'Compromisso':'Tarefa',notes:'Nota',daily:'Diário',links:'Link',list:r.items&&plural(r.items.length,'tarefa','tarefas')}[r.to];const k=q&&(o.date&&(!q.date||q.auto)?o.date:q.date);
