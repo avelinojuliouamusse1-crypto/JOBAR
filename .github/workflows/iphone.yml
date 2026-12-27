@@ -1,0 +1,52 @@
+name: iPhone
+on:
+  push:
+    branches: [iphone]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Compilar para iPhone (sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build.log | grep -E "error:|warning: The|BUILD" || { grep -E "error:|BUILD" build.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          mkdir Payload && cp -R build/ios/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry JOBAR-iphone.ipa Payload
+          echo "::notice title=IPA::$(du -h JOBAR-iphone.ipa | cut -f1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JOBAR-iphone
+          path: JOBAR-iphone.ipa
+      - name: Abrir e testar num iPhone simulado
+        run: |
+          set -o pipefail
+          python3 tools/iphone/prova.py ios/App/App/public/index.html
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:|BUILD" sim.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null
+          xcrun simctl install $ID build/sim/Build/Products/Debug-iphonesimulator/App.app
+          (xcrun simctl launch --console-pty $ID app.jobar.mobile > app.log 2>&1 &)
+          for i in $(seq 1 30); do sleep 4; grep -q "PROVA" app.log && break; done
+          sleep 3; xcrun simctl io $ID screenshot ecra.png
+          R=$(grep -o "PROVA.*" app.log | head -1); echo "::notice title=Prova::${R:-sem resposta}"
+          [ -n "$R" ] || { tail -20 app.log | sed 's/^/::warning::/' | head -8; exit 1; }
+          sips -s format jpeg -s formatOptions 45 -Z 520 ecra.png --out e.jpg > /dev/null
+          base64 -i e.jpg | tr -d '\n' | fold -w 3500 | head -9 | awk '{print "::notice title=ecra" NR "::" $0}'
+          case "$R" in *'"ok":true'*) ;; *) exit 1;; esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecra-de-teste
+          path: ecra.png
+          if-no-files-found: ignore

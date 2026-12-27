@@ -1,0 +1,12 @@
+{
+  "appId": "app.jobar.mobile",
+  "appName": "JOBAR",
+  "webDir": "www",
+  "backgroundColor": "#0b0b0c",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "css"
+    }
+  }
+}
