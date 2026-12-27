@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   app:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Compilar para o simulador
         run: |
           python3 tools/iphone/prova.py ios/App/App/public/index.html
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:|BUILD" sim.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error:|BUILD" sim.log | head -8 | sed 's/^/::error::/'; exit 1; }
       - name: Abrir e testar num iPhone simulado
         timeout-minutes: 15
         run: |
