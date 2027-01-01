@@ -69,7 +69,7 @@ async function lazyDel(s,id){if(IDB)await reqP(IDB.transaction(s,'readwrite').ob
 const storeOf=id=>IDX.get(id),get=id=>{const s=IDX.get(id);return s?C[s].get(id):null};
 const list=s=>[...C[s].values()];
 let P=null; // perfil
-const PROFILE=()=>({id:'me',name:'',dayStart:'07:00',dayEnd:'20:30',sunOff:true,rain:true,sound:true,free:[],timer:null,reminded:{},
- n:{day:{on:true},task:{on:true,before:10},event:{on:true,before:30},due:{on:true},rev:{on:true},week:{on:true}}});
-function loadProfile(){const o=C.profile.get('me'),d=PROFILE();P=Object.assign(d,o||{});P.n=Object.assign(PROFILE().n,P.n||{});return !!o}
+const PROFILE=()=>({id:'me',name:'',dayStart:'07:00',dayEnd:'20:30',sunOff:true,rain:true,sound:true,free:[],reminded:{},v:5,nm:'x',tinta:{c:0,w:1,mc:3,mw:1},folha:{bg:'liso',claro:false},caneta:false,dedo:false,
+ n:{day:{on:true},task:{on:true,before:10},event:{on:true,before:30},due:{on:true},rev:{on:true}}});
+function loadProfile(){const o=C.profile.get('me'),d=PROFILE();P=Object.assign(d,o||{});if(o&&!o.v)P.v=4;P.n=Object.assign(PROFILE().n,P.n||{});return !!o}
 const saveP=q=>save('profile',P,q);
